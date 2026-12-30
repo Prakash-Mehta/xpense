@@ -1,0 +1,28 @@
+name: Build XPense
+on:
+  push:
+    paths: ['**.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      XPENSE_KEY: ${{ secrets.XPENSE_KEY }}
+    steps:
+      - name: Build and publish
+        run: |
+          set -euo pipefail
+          git clone -q --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" repo
+          zip=$(find repo -maxdepth 1 -name 'XPense-*.zip' | sort -V | tail -n 1)
+          [ -n "$zip" ] || { echo "::error::Upload the XPense zip file first."; exit 1; }
+          mkdir app && unzip -q "$zip" -d app
+          bash app/build.sh "$PWD"
+          v="v$(tr -d '[:space:]' < app/VERSION)"
+          if gh release view "$v" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$v" XPense.apk --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$v" XPense.apk -R "$GITHUB_REPOSITORY" --title "XPense $v" --notes "Tap XPense.apk below to download."
+          fi
