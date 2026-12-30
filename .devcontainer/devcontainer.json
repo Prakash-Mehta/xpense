@@ -1,0 +1,9 @@
+{
+  "name": "Build XPense",
+  "image": "mcr.microsoft.com/devcontainers/universal:linux",
+  "postCreateCommand": [
+    "bash",
+    "-c",
+    "[ -n \"$XPENSE_KEY\" ] || { echo \"XPENSE FAILED: the Codespaces secret XPENSE_KEY is missing\"; exit 1; }\nset -euo pipefail\ntrap 'echo \"XPENSE FAILED: send a screenshot of the lines above\"' ERR\nW=$(mktemp -d)\nZ=$(find \"$PWD\" -maxdepth 1 -name 'XPense-*.zip' | sort -V | tail -n 1)\nunzip -q \"$Z\" -d \"$W/app\"\nexport ANDROID_HOME=\"$W/sdk\"\nmkdir -p \"$ANDROID_HOME/cmdline-tools\"\ncurl -fsSL -o \"$W/tools.zip\" https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip\nunzip -q \"$W/tools.zip\" -d \"$W/t\"\nmv \"$W/t/cmdline-tools\" \"$ANDROID_HOME/cmdline-tools/latest\"\nbash \"$W/app/build.sh\" \"$W\"\ncd \"$W\"\nV=\"v$(tr -d '[:space:]' < app/VERSION)\"\ngh release view \"$V\" -R \"$GITHUB_REPOSITORY\" > /dev/null 2>&1 || gh release create \"$V\" -R \"$GITHUB_REPOSITORY\" --title \"XPense $V\" --notes \"Tap XPense.apk below to download.\"\ngh release upload \"$V\" XPense.apk --clobber -R \"$GITHUB_REPOSITORY\"\necho \"XPENSE READY: open the releases page\""
+  ]
+}
